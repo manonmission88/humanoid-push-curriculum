@@ -1,0 +1,5 @@
+# Minimal physics + numeric analysis. Upstream TD-MPC2, JAX, Brax NOT needed.
+numpy>=1.26,<2
+mujoco==3.1.6
+imageio>=2.34,<3
+imageio-ffmpeg>=0.5,<1

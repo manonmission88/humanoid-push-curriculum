@@ -1,0 +1,2 @@
+# Optional frozen one-hand reaching controller from official HumanoidBench data.
+torch>=2.3.1,<3
