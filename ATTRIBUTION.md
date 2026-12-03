@@ -1,6 +1,6 @@
-# Source and code attribution — important for CSCE 642
 
-## External materials (NOT written by the student team)
+
+## External materials (NOT written by the OUR TEAM)
 
 - **HumanoidBench** — Carmelo Sferrazza, Dun-Ming Huang, Xingyu Lin, Youngwoon Lee, Pieter Abbeel (2024), *HumanoidBench: Simulated Humanoid Benchmark for Whole-Body Locomotion and Manipulation*, Robotics: Science and Systems (RSS). Source: https://github.com/carlosferrazza/humanoid-bench . This package loads the exact upstream `humanoid_bench/assets/envs/h1hand_pos_push.xml` robot/table/box model and its included assets from a separate git clone; these files are not bundled here.
 - **Original task parameters** — the box-target X/Y workspace, reward terms, success radius, initial-state randomization, and simulation frame skip were derived from `humanoid_bench/envs/push.py`, `humanoid_bench/env.py`, and `humanoid_bench/tasks.py`. The target marker is local visualization, not part of upstream physics.

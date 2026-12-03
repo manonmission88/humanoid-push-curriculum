@@ -57,7 +57,9 @@ def run_episode(
     if initial_distance < 0.05:
         raise ValueError("Target is already inside the 5 cm success radius")
 
-    policy = FrozenReachController(mj, model, repo_root) if controller == "reach" else None
+    policy = (
+        FrozenReachController(mj, model, repo_root) if controller == "reach" else None
+    )
     if policy is not None:
         policy.last_target[:] = 0.0
 
