@@ -125,6 +125,7 @@ def train(
         done = term or trunc
         if done:
             episodes += 1
+            completed_level = selector.level
             reason = scheduler.record(info["success"]) if scheduler else ""
             if scheduler:
                 selector.level = scheduler.level
@@ -137,7 +138,7 @@ def train(
                     "episode_return": ep_return,
                     "episode_length": ep_steps,
                     "success": int(info["success"]),
-                    "curriculum_level": selector.level,
+                    "curriculum_level": completed_level,
                     "advancement_reason": reason or "",
                     "q_value_l1": float(sum(np.abs(v).sum() for v in agent.q.values())),
                     "q_updates": q_updates,

@@ -1,5 +1,6 @@
 """Create publication-readable figures from executed evaluation CSV rows."""
 
+import argparse
 import csv
 import json
 import os
@@ -75,6 +76,7 @@ def plot(directory="learning/results"):
     fig.suptitle(f"Mean ± standard error across {len(config['seeds'])} training seeds")
     fig.tight_layout()
     fig.savefig(d / "learning_curves.png", dpi=160)
+    plt.close(fig)
     finalx = max(int(r["interactions"]) for r in rows)
     fig, axes = plt.subplots(1, 2, figsize=(9, 4))
     metrics = (
@@ -103,7 +105,10 @@ def plot(directory="learning/results"):
     )
     fig.tight_layout()
     fig.savefig(d / "final_comparison.png", dpi=160)
+    plt.close(fig)
 
 
 if __name__ == "__main__":
-    plot()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", default="learning/results")
+    plot(parser.parse_args().output)

@@ -106,53 +106,22 @@ def run(config=FULL, output="learning/results"):
             agent.save(out / f"{mode}_{seed}.npz")
     _write(out / "training_metrics.csv", train_all)
     _write(out / "evaluation_metrics.csv", eval_all)
-    # Aggregate final checkpoint evaluations by independent training seed.
-    final = []
-    for seed in config["seeds"]:
-        for mode in ("original", "adaptive"):
-            # Extract latest evaluation already performed for this run.
-            rs = [r for r in eval_all if r["seed"] == seed and r["method"] == mode]
-            final.extend(rs[-8:])
-    summary = []
-    for mode in ("original", "adaptive"):
-        byseed = []
-        for seed in config["seeds"]:
-            rs = [r for r in final if r["seed"] == seed and r["method"] == mode]
-            byseed.append(
-                (
-                    np.mean([r["success"] for r in rs]),
-                    np.mean([r["final_target_distance"] for r in rs]),
-                )
-            )
-        for metric, i in (("success_rate", 0), ("mean_final_target_distance", 1)):
-            vals = np.array([x[i] for x in byseed])
-            summary.append(
-                {
-                    "method": mode,
-                    "metric": metric,
-                    "mean": float(vals.mean()),
-                    "std_across_seeds": float(vals.std(ddof=1))
-                    if len(vals) > 1
-                    else 0.0,
-                    "standard_error": float(vals.std(ddof=1) / np.sqrt(len(vals)))
-                    if len(vals) > 1
-                    else 0.0,
-                    "n_seeds": len(vals),
-                }
-            )
+    summary = _summarize_final(config, eval_all)
     _write(out / "summary.csv", summary)
     return train_all, eval_all, summary
 
 
 def evaluate_saved(
-    config_path="learning/results/config.json", output="learning/results"
+    config_path=None, output="learning/results"
 ):
     out = Path(output)
-    config = json.loads(Path(config_path).read_text())
+    config_file = Path(config_path) if config_path is not None else out / "config.json"
+    config = json.loads(config_file.read_text())
     rows = []
     existing = out / "evaluation_metrics.csv"
     if existing.exists():
-        rows.extend(csv.DictReader(existing.open()))
+        with existing.open(newline="") as f:
+            rows.extend(csv.DictReader(f))
     for seed in config["seeds"]:
         for mode in ("original", "adaptive"):
             agent = QLearningAgent.load(out / f"{mode}_{seed}.npz")
@@ -185,33 +154,43 @@ def evaluate_saved(
                     }
                 )
     _write(out / "evaluation_metrics.csv", rows)
+    summary = _summarize_final(config, rows)
+    _write(out / "summary.csv", summary)
+    return rows, summary
+
+
+def _summarize_final(config, rows):
     summary = []
     for mode in ("original", "adaptive"):
-        seedmeans = []
-        for seed in config["seeds"]:
-            rs = [r for r in rows if r["method"] == mode and r["seed"] == seed]
-            seedmeans.append(
-                (
-                    sum(r["success"] for r in rs) / len(rs),
-                    sum(r["final_target_distance"] for r in rs) / len(rs),
-                )
-            )
-        import numpy as np
-
-        for metric, i in (("success_rate", 0), ("mean_final_target_distance", 1)):
-            values = np.array([x[i] for x in seedmeans])
+        for metric, field in (
+            ("success_rate", "success"),
+            ("mean_final_target_distance", "final_target_distance"),
+        ):
+            means = []
+            for seed in config["seeds"]:
+                values = [
+                    float(row[field])
+                    for row in rows
+                    if row["method"] == mode
+                    and int(row["seed"]) == seed
+                    and int(row["interactions"]) == config["budget"]
+                ]
+                if not values:
+                    raise ValueError(f"Missing final evaluation for {mode}, seed {seed}")
+                means.append(np.mean(values))
+            count = len(means)
+            spread = float(np.std(means, ddof=1)) if count > 1 else 0.0
             summary.append(
                 {
                     "method": mode,
                     "metric": metric,
-                    "mean": float(values.mean()),
-                    "std_across_seeds": float(values.std(ddof=1)),
-                    "standard_error": float(values.std(ddof=1) / len(values) ** 0.5),
-                    "n_seeds": len(values),
+                    "mean": float(np.mean(means)),
+                    "std_across_seeds": spread,
+                    "standard_error": spread / np.sqrt(count),
+                    "n_seeds": count,
                 }
             )
-    _write(out / "summary.csv", summary)
-    return rows, summary
+    return summary
 
 
 def _write(path, rows):

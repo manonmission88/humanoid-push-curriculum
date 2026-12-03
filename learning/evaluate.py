@@ -28,33 +28,35 @@ def evaluate(
         (-0.25, -0.25),
     ]
     rows = []
-    old_epsilon = agent.epsilon
-    agent.epsilon = 0.0
-    for i in range(episodes):
-        target = targets[i % len(targets)]
-        episode_box = np.asarray(box, dtype=float)
-        direction = np.asarray(target, dtype=float) - episode_box
-        direction /= np.linalg.norm(direction)
-        hand = episode_box - 0.22 * direction
-        state = env.reset(seed=seed + i, target=target, box=episode_box, hand=hand)
-        done = False
-        steps = 0
-        total = 0
-        while not done:
-            action = agent.act(state, explore=False)
-            state, reward, term, trunc, info = env.step(action)
-            total += reward
-            steps += 1
-            done = term or trunc
-        rows.append(
-            {
-                "success": int(info["success"]),
-                "final_target_distance": info["final_target_error"],
-                "episode_length": steps,
-                "steps_to_success": steps if info["success"] else "",
-                "return": total,
-                "box_displacement": info["box_displacement"],
-            }
-        )
-    agent.epsilon = old_epsilon
+    training_rng = agent.rng
+    try:
+        for i in range(episodes):
+            agent.rng = np.random.default_rng(seed + i)
+            target = targets[i % len(targets)]
+            episode_box = np.asarray(box, dtype=float)
+            direction = np.asarray(target, dtype=float) - episode_box
+            direction /= np.linalg.norm(direction)
+            hand = episode_box - 0.22 * direction
+            state = env.reset(seed=seed + i, target=target, box=episode_box, hand=hand)
+            done = False
+            steps = 0
+            total = 0
+            while not done:
+                action = agent.act(state, explore=False)
+                state, reward, term, trunc, info = env.step(action)
+                total += reward
+                steps += 1
+                done = term or trunc
+            rows.append(
+                {
+                    "success": int(info["success"]),
+                    "final_target_distance": info["final_target_error"],
+                    "episode_length": steps,
+                    "steps_to_success": steps if info["success"] else "",
+                    "return": total,
+                    "box_displacement": info["box_displacement"],
+                }
+            )
+    finally:
+        agent.rng = training_rng
     return rows
