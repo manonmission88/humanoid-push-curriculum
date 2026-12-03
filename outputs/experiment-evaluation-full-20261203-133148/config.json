@@ -1,0 +1,97 @@
+{
+  "environment": {
+    "name": "MuJoCo tabletop pushing",
+    "workspace_m": [
+      -0.72,
+      0.72
+    ],
+    "success_radius_m": 0.09,
+    "action_delta_m": 0.04,
+    "control_interval_s": 0.12,
+    "mujoco_timestep_s": 0.01,
+    "simulation_steps_per_action": 12,
+    "reward": {
+      "progress_weight": 20.0,
+      "step_penalty": 0.02,
+      "hand_box_distance_penalty": 0.0,
+      "success_bonus": 5.0
+    },
+    "state_bins": {
+      "pusher_box_xy_m": 0.04,
+      "box_target_xy_m": 0.06,
+      "box_velocity_xy_m_per_s": 0.04
+    }
+  },
+  "alpha": 0.2,
+  "gamma": 0.95,
+  "epsilon": 1.0,
+  "epsilon_decay": 0.995,
+  "epsilon_min": 0.05,
+  "success_radius": 0.09,
+  "bands": [
+    [
+      0.12,
+      0.22
+    ],
+    [
+      0.18,
+      0.42
+    ],
+    [
+      0.35,
+      0.95
+    ]
+  ],
+  "scheduler_window": 100,
+  "success_threshold": 0.8,
+  "max_episodes_per_level": 400,
+  "easier_proportion": 0.15,
+  "evaluation_targets": [
+    [
+      0.36,
+      0.2
+    ],
+    [
+      -0.16,
+      0.2
+    ],
+    [
+      0.2,
+      0.6
+    ],
+    [
+      0.2,
+      -0.45
+    ],
+    [
+      0.6,
+      0.2
+    ],
+    [
+      0.6,
+      0.6
+    ],
+    [
+      -0.45,
+      -0.45
+    ],
+    [
+      -0.45,
+      0.2
+    ]
+  ],
+  "evaluation_box": [
+    0.2,
+    0.2
+  ],
+  "seeds": [
+    11,
+    22,
+    33,
+    44,
+    55
+  ],
+  "budget": 20000,
+  "max_steps": 100,
+  "eval_every": 2000
+}
