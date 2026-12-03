@@ -1,0 +1,32 @@
+<mujoco model="tabletop_push">
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.01" gravity="0 0 -9.81" integrator="implicitfast" cone="elliptic"/>
+  <default>
+    <joint damping="1.5" armature="0.01" limited="true"/>
+    <geom friction="1.2 0.01 0.001" condim="4" solref="0.01 1" solimp="0.95 0.99 0.001"/>
+    <position kp="500" kv="35" ctrllimited="true" ctrlrange="-0.72 0.72" forcelimited="true" forcerange="-100 100"/>
+  </default>
+  <worldbody>
+    <light pos="0 0 2" dir="0 0 -1" diffuse="0.8 0.8 0.8"/>
+    <geom name="table" type="box" pos="0 0 -0.05" size="0.85 0.85 0.05" rgba="0.72 0.68 0.58 1"/>
+    <body name="box" pos="0 0 0.15">
+      <freejoint name="box_free"/>
+      <geom name="box_geom" type="box" size="0.07 0.07 0.07" mass="0.25" rgba="0.72 0.34 0.16 1"/>
+    </body>
+    <body name="pusher_x_body" pos="0 0 0">
+      <inertial pos="0 0 0" mass="0.01" diaginertia="0.00001 0.00001 0.00001"/>
+      <joint name="pusher_x" type="slide" axis="1 0 0" range="-0.72 0.72"/>
+      <body name="pusher" pos="0 0 0.105">
+        <joint name="pusher_y" type="slide" axis="0 1 0" range="-0.72 0.72"/>
+        <geom name="pusher_geom" type="cylinder" size="0.055 0.105" mass="0.4" rgba="0.15 0.38 0.82 1"/>
+      </body>
+    </body>
+    <body name="target_marker" mocap="true" pos="0.3 0 0.012">
+      <geom name="target_geom" type="cylinder" size="0.09 0.006" contype="0" conaffinity="0" rgba="0.2 0.72 0.28 0.5"/>
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="pusher_x_position" joint="pusher_x"/>
+    <position name="pusher_y_position" joint="pusher_y"/>
+  </actuator>
+</mujoco>

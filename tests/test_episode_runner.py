@@ -10,7 +10,7 @@ import episode_runner
 class EpisodeRunnerTests(unittest.TestCase):
     def run_mock_episode(self, controller="hold", success=False):
         mj, model = SimpleNamespace(mj_step=unittest.mock.Mock()), object()
-        data = SimpleNamespace(qpos=np.array([1., 2.]), qvel=np.array([3., 4.]))
+        data = SimpleNamespace(qpos=np.array([1.0, 2.0]), qvel=np.array([3.0, 4.0]))
         start = np.array([0.70, 0.0, 1.0])
         end = np.array([0.72, 0.0, 1.0])
         reward_values = (0.0, 0.04 if success else 0.20, success)
@@ -29,21 +29,38 @@ class EpisodeRunnerTests(unittest.TestCase):
             self.addCleanup(item.stop)
         reset, hold, reach = mocks[2], mocks[5], mocks[6]
         result = episode_runner.run_episode(controller, (0.9, 0.0), 42, steps=3)
-        self.assertEqual(reset.call_args.args[3].uniform(0, 1),
-                         np.random.default_rng(42).uniform(0, 1))
-        self.assertEqual(hold.call_count, 3 if controller == "hold" and not success else
-                         (1 if controller == "hold" else 0))
+        self.assertEqual(
+            reset.call_args.args[3].uniform(0, 1),
+            np.random.default_rng(42).uniform(0, 1),
+        )
+        self.assertEqual(
+            hold.call_count,
+            3
+            if controller == "hold" and not success
+            else (1 if controller == "hold" else 0),
+        )
         if controller == "reach":
             reach.return_value.step.assert_called()
         return result, mj.mj_step
 
     def test_valid_target_and_output_metrics(self):
         result, _ = self.run_mock_episode()
-        self.assertEqual(set(result), {"controller", "seed", "target_x", "target_y",
-                                      "initial_state_hash",
-                                      "initial_distance", "final_distance",
-                                      "distance_improvement", "box_displacement",
-                                      "success", "steps"})
+        self.assertEqual(
+            set(result),
+            {
+                "controller",
+                "seed",
+                "target_x",
+                "target_y",
+                "initial_state_hash",
+                "initial_distance",
+                "final_distance",
+                "distance_improvement",
+                "box_displacement",
+                "success",
+                "steps",
+            },
+        )
         self.assertAlmostEqual(result["initial_distance"], 0.2)
         self.assertAlmostEqual(result["final_distance"], 0.2)
         self.assertAlmostEqual(result["distance_improvement"], 0.0)
@@ -55,10 +72,24 @@ class EpisodeRunnerTests(unittest.TestCase):
         for target in ((1.01, 0.0), (0.8, 0.6), (float("nan"), 0.0), (0.8,)):
             with self.subTest(target=target), self.assertRaises(ValueError):
                 episode_runner.run_episode("hold", target, 1)
-        with patch.object(episode_runner, "upstream_root", return_value=("repo", "xml")), \
-             patch.object(episode_runner, "load_model", return_value=(object(), object(), SimpleNamespace(qpos=np.zeros(1), qvel=np.zeros(1)))), \
-             patch.object(episode_runner, "reset_model"), \
-             patch.object(episode_runner, "get_box_position", return_value=np.array([0.85, 0.1, 1.0])):
+        with (
+            patch.object(episode_runner, "upstream_root", return_value=("repo", "xml")),
+            patch.object(
+                episode_runner,
+                "load_model",
+                return_value=(
+                    object(),
+                    object(),
+                    SimpleNamespace(qpos=np.zeros(1), qvel=np.zeros(1)),
+                ),
+            ),
+            patch.object(episode_runner, "reset_model"),
+            patch.object(
+                episode_runner,
+                "get_box_position",
+                return_value=np.array([0.85, 0.1, 1.0]),
+            ),
+        ):
             with self.assertRaisesRegex(ValueError, "already inside"):
                 episode_runner.run_episode("hold", (0.85, 0.1), 1)
 

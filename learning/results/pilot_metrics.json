@@ -1,0 +1,21 @@
+{
+  "task": "fixed easy target at (0.16, 0.0) m from box at (0, 0) m",
+  "seed": 501,
+  "training_interactions": 15000,
+  "evaluation_episodes": 40,
+  "baseline_success_rate": 0.075,
+  "trained_success_rate": 1.0,
+  "baseline_mean_final_distance_m": 0.13830669359623676,
+  "trained_mean_final_distance_m": 0.08708408034274401,
+  "q_table_states": 800,
+  "q_value_l1": 470.67063209762125,
+  "visited_state_actions": 1610,
+  "action_counts": [
+    2471,
+    6856,
+    2846,
+    2827
+  ],
+  "gate_passed": true,
+  "interpretation": "Full curriculum comparison is permitted only if the trained agent improves both fixed-task success and final distance."
+}

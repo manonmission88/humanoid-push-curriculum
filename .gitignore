@@ -13,3 +13,4 @@ outputs/*
 !outputs/sampler_results.csv
 !outputs/target_sampling.svg
 humanoid-bench/
+.ruff_cache

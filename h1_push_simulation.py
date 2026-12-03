@@ -7,6 +7,7 @@ upstream wrappers.py and flax_to_torch.py (see ATTRIBUTION.md).
 
 This is a demonstration / evaluation harness, NOT a trained high-level agent.
 """
+
 import argparse
 import csv
 import inspect
@@ -16,12 +17,17 @@ from pathlib import Path
 
 import numpy as np
 
-from curriculum import DistanceTargetSampler, AdaptiveScheduler, FixedScheduler, goal_distance
+from curriculum import (
+    AdaptiveScheduler,
+    DistanceTargetSampler,
+    FixedScheduler,
+    goal_distance,
+)
 
 
 def upstream_root(args_root):
     root = Path(args_root).expanduser().resolve()
-    path = root / 'humanoid_bench/assets/envs/h1hand_pos_push.xml'
+    path = root / "humanoid_bench/assets/envs/h1hand_pos_push.xml"
     if not path.is_file():
         raise FileNotFoundError(
             f"Cannot locate original HumanoidBench XML:\n{path}\n"
@@ -33,20 +39,21 @@ def upstream_root(args_root):
 
 def load_model(xml_path):
     import mujoco
+
     try:
         model = mujoco.MjModel.from_xml_path(str(xml_path))
     except Exception as exc:
         raise RuntimeError(
-            'MuJoCo could not load the original XML or its included assets. '
-            'Check that the upstream repository was cloned completely. '
-            f'Original error: {exc}'
+            "MuJoCo could not load the original XML or its included assets. "
+            "Check that the upstream repository was cloned completely. "
+            f"Original error: {exc}"
         ) from exc
     data = mujoco.MjData(model)
     return mujoco, model, data
 
 
 def reset_model(mj, model, data, rng=None, randomness=0.01):
-    keyid = mj.mj_name2id(model, mj.mjtObj.mjOBJ_KEY, 'qpos0')
+    keyid = mj.mj_name2id(model, mj.mjtObj.mjOBJ_KEY, "qpos0")
     if keyid >= 0:
         mj.mj_resetDataKeyframe(model, data, keyid)
     else:
@@ -56,16 +63,17 @@ def reset_model(mj, model, data, rng=None, randomness=0.01):
     if rng is not None and randomness:
         data.qpos[:] += rng.uniform(-randomness, randomness, size=model.nq)
     mj.mj_forward(model, data)
-    data.ctrl[:] = np.clip(data.ctrl, model.actuator_ctrlrange[:, 0],
-                           model.actuator_ctrlrange[:, 1])
+    data.ctrl[:] = np.clip(
+        data.ctrl, model.actuator_ctrlrange[:, 0], model.actuator_ctrlrange[:, 1]
+    )
 
 
 def get_box_position(data):
-    return np.asarray(data.joint('free_object').qpos[:3]).copy()
+    return np.asarray(data.joint("free_object").qpos[:3]).copy()
 
 
 def get_left_hand_position(data):
-    return np.asarray(data.site('left_hand').xpos).copy()
+    return np.asarray(data.site("left_hand").xpos).copy()
 
 
 def goal_reward(data, goal):
@@ -79,9 +87,9 @@ def goal_reward(data, goal):
 
 
 def _load_checkpoint(torch, checkpoint):
-    load_kwargs = {'map_location': 'cpu'}
-    if 'weights_only' in inspect.signature(torch.load).parameters:
-        load_kwargs['weights_only'] = True
+    load_kwargs = {"map_location": "cpu"}
+    if "weights_only" in inspect.signature(torch.load).parameters:
+        load_kwargs["weights_only"] = True
     # Older Torch lacks restricted loading; this fallback is for the bundled checkpoint.
     return torch.load(checkpoint, **load_kwargs)
 
@@ -91,15 +99,15 @@ def indices_for_reaching(mj, model):
     pos_idxs, vel_idxs = [], []
     qi = vi = 0
     for i in range(model.njnt):
-        name = mj.mj_id2name(model, mj.mjtObj.mjOBJ_JOINT, i) or ''
+        name = mj.mj_id2name(model, mj.mjtObj.mjOBJ_JOINT, i) or ""
         typ = model.jnt_type[i]
-        if name.startswith('free_'):
-            if name == 'free_base':
+        if name.startswith("free_"):
+            if name == "free_base":
                 pos_idxs.extend(range(qi, qi + 7))
                 vel_idxs.extend(range(vi, vi + 6))
             qi += 7
             vi += 6
-        elif not name.startswith(('lh_', 'rh_')) and 'wrist' not in name:
+        elif not name.startswith(("lh_", "rh_")) and "wrist" not in name:
             pos_idxs.append(qi)
             vel_idxs.append(vi)
             qi += 1
@@ -112,23 +120,30 @@ def indices_for_reaching(mj, model):
 
 class FrozenReachController:
     """Frozen pretrained reaching policy; output controls original H1 actuators."""
+
     def __init__(self, mj, model, repo):
         try:
             import torch
         except ImportError as exc:
-            raise RuntimeError('Install the optional pretrained controller dependency: '
-                               'python -m pip install -r requirements-controller.txt') from exc
+            raise RuntimeError(
+                "Install the optional pretrained controller dependency: "
+                "python -m pip install -r requirements-controller.txt"
+            ) from exc
         self.torch = torch
-        root = repo / 'data' / 'reach_one_hand'
-        checkpoints = [root / 'torch_model.pt', root / 'mean.npy', root / 'var.npy']
+        root = repo / "data" / "reach_one_hand"
+        checkpoints = [root / "torch_model.pt", root / "mean.npy", root / "var.npy"]
         missing = [str(p) for p in checkpoints if not p.is_file()]
         if missing:
-            raise FileNotFoundError(f'Missing original reaching-controller files: {missing}')
+            raise FileNotFoundError(
+                f"Missing original reaching-controller files: {missing}"
+            )
         # Architecture mirrors upstream TorchModel(55,19): Linear, tanh,
         # Linear, tanh, Linear. Output is the low-level normalized action.
         self.network = torch.nn.Sequential(
-            torch.nn.Linear(55, 256), torch.nn.Tanh(),
-            torch.nn.Linear(256, 256), torch.nn.Tanh(),
+            torch.nn.Linear(55, 256),
+            torch.nn.Tanh(),
+            torch.nn.Linear(256, 256),
+            torch.nn.Tanh(),
             torch.nn.Linear(256, 19),
         )
         raw = _load_checkpoint(torch, checkpoints[0])
@@ -139,7 +154,7 @@ class FrozenReachController:
         for name, value in raw.items():
             for prefix, replacement in aliases.items():
                 if name.startswith(prefix):
-                    name = replacement + name[len(prefix):]
+                    name = replacement + name[len(prefix) :]
                     break
             weights[name] = value
         self.network.load_state_dict(weights, strict=True)
@@ -149,16 +164,20 @@ class FrozenReachController:
         self.body_idxs, self.body_vel_idxs = indices_for_reaching(mj, model)
         self.act_idxs = list(range(15)) + list(range(16, 20))
         if model.nu <= 20:
-            raise ValueError(f'Expected H1Hand with >20 actuators; found {model.nu}')
-        self.low, self.high = model.actuator_ctrlrange[:, 0], model.actuator_ctrlrange[:, 1]
+            raise ValueError(f"Expected H1Hand with >20 actuators; found {model.nu}")
+        self.low, self.high = (
+            model.actuator_ctrlrange[:, 0],
+            model.actuator_ctrlrange[:, 1],
+        )
         self.last_target = np.zeros(3, dtype=float)
 
     def step(self, data, desired_target):
         # Mirrors SingleReachWrapper: one high-level action moves target by
         # at most 0.1 m along each axis, then reach policy executes one step.
         delta = np.clip((desired_target - self.last_target) / 0.1, -1.0, 1.0)
-        self.last_target = np.clip(self.last_target + 0.1 * delta,
-                                   [0, -1, 0.8], [2, 1, 1.2])
+        self.last_target = np.clip(
+            self.last_target + 0.1 * delta, [0, -1, 0.8], [2, 1, 1.2]
+        )
         qpos = data.qpos.copy()[self.body_idxs]
         qvel = data.qvel.copy()[self.body_vel_idxs]
         hand = get_left_hand_position(data)
@@ -169,7 +188,7 @@ class FrozenReachController:
         target -= offset
         obs = np.concatenate((qpos[2:], qvel, hand, target))
         if obs.shape != (55,):
-            raise RuntimeError(f'Expected 55 reaching inputs; got {obs.shape}')
+            raise RuntimeError(f"Expected 55 reaching inputs; got {obs.shape}")
         obs = (obs - self.mean) / np.sqrt(self.var + 1e-8)
         with self.torch.no_grad():
             act = self.network(self.torch.tensor(obs, dtype=self.torch.float32)).numpy()
@@ -188,10 +207,10 @@ def scripted_reach_target(step, initial_box, goal):
     motion = goal - initial_box
     motion[2] = 0
     n = np.linalg.norm(motion)
-    direction = motion / n if n > 1e-8 else np.array([1., 0., 0.])
-    behind = initial_box - .16 * direction
-    behind[2] += .025
-    hover = behind + [0., 0., .16]
+    direction = motion / n if n > 1e-8 else np.array([1.0, 0.0, 0.0])
+    behind = initial_box - 0.16 * direction
+    behind[2] += 0.025
+    hover = behind + [0.0, 0.0, 0.16]
     if step < 45:
         return hover
     if step < 90:
@@ -203,8 +222,9 @@ def scripted_reach_target(step, initial_box, goal):
 
 def hold_pose(model, data):
     """Keep the initial actuator commands; does not claim to push."""
-    data.ctrl[:] = np.clip(data.ctrl, model.actuator_ctrlrange[:, 0],
-                           model.actuator_ctrlrange[:, 1])
+    data.ctrl[:] = np.clip(
+        data.ctrl, model.actuator_ctrlrange[:, 0], model.actuator_ctrlrange[:, 1]
+    )
 
 
 def mark_goal_in_scene(mj, renderer, goal):
@@ -214,9 +234,14 @@ def mark_goal_in_scene(mj, renderer, goal):
         if scene.ngeom >= scene.maxgeom:
             return
         geom = scene.geoms[scene.ngeom]
-        mj.mjv_initGeom(geom, mj.mjtGeom.mjGEOM_SPHERE,
-                        np.array([.045, .045, .045]), np.asarray(goal),
-                        np.eye(3).ravel(), np.array([1., .15, .15, 1.]))
+        mj.mjv_initGeom(
+            geom,
+            mj.mjtGeom.mjGEOM_SPHERE,
+            np.array([0.045, 0.045, 0.045]),
+            np.asarray(goal),
+            np.eye(3).ravel(),
+            np.array([1.0, 0.15, 0.15, 1.0]),
+        )
         scene.ngeom += 1
     except (AttributeError, ValueError, TypeError):
         # If the installed renderer exposes a different scene interface,
@@ -227,37 +252,51 @@ def mark_goal_in_scene(mj, renderer, goal):
 def simulate(args):
     repo, xml = upstream_root(args.repo)
     mj, model, data = load_model(xml)
-    print(f'Loaded actual H1Hand MuJoCo model: nq={model.nq}, nv={model.nv}, nu={model.nu}')
-    print(f'Model XML: {xml}')
+    print(
+        f"Loaded actual H1Hand MuJoCo model: nq={model.nq}, nv={model.nv}, nu={model.nu}"
+    )
+    print(f"Model XML: {xml}")
     rng = np.random.default_rng(args.seed)
     reset_model(mj, model, data, rng)
-    print('Box initial position:', get_box_position(data))
-    print('Left-hand position:', get_left_hand_position(data))
-    if args.command == 'check':
+    print("Box initial position:", get_box_position(data))
+    print("Left-hand position:", get_left_hand_position(data))
+    if args.command == "check":
         for _ in range(10):
             hold_pose(model, data)
             mj.mj_step(model, data)
-        print('PASS: model initialized and 10 physics steps completed.')
+        print("PASS: model initialized and 10 physics steps completed.")
         return
 
     outdir = Path(args.output).expanduser()
     outdir.mkdir(parents=True, exist_ok=True)
     sampler = DistanceTargetSampler(mode=args.mode, seed=args.seed)
-    scheduler = (AdaptiveScheduler(window=args.window, threshold=args.threshold,
-                                   max_episodes_per_level=args.max_episodes_per_level)
-                 if args.mode == 'adaptive' else
-                 FixedScheduler((args.fixed_at_1, args.fixed_at_2))
-                 if args.mode == 'fixed' else None)
-    policy = FrozenReachController(mj, model, repo) if args.controller == 'reach' else None
+    scheduler = (
+        AdaptiveScheduler(
+            window=args.window,
+            threshold=args.threshold,
+            max_episodes_per_level=args.max_episodes_per_level,
+        )
+        if args.mode == "adaptive"
+        else FixedScheduler((args.fixed_at_1, args.fixed_at_2))
+        if args.mode == "fixed"
+        else None
+    )
+    policy = (
+        FrozenReachController(mj, model, repo) if args.controller == "reach" else None
+    )
     writer = None
     renderer = None
     if args.video:
         import imageio.v2 as imageio
+
         # Most Macs can render offscreen; this is optional and may fail if
         # OpenGL context is not available on this machine.
         renderer = mj.Renderer(model, height=args.height, width=args.width)
-        writer = imageio.get_writer(str(outdir / f'{args.mode}_{args.controller}_h1.mp4'),
-                                    fps=args.fps, macro_block_size=1)
+        writer = imageio.get_writer(
+            str(outdir / f"{args.mode}_{args.controller}_h1.mp4"),
+            fps=args.fps,
+            macro_block_size=1,
+        )
 
     stats = []
     try:
@@ -284,7 +323,7 @@ def simulate(args):
                 reward, dist, success = goal_reward(data, goal)
                 executed = step + 1
                 if writer is not None and (step % args.render_every == 0):
-                    renderer.update_scene(data, camera='cam_tabletop')
+                    renderer.update_scene(data, camera="cam_tabletop")
                     mark_goal_in_scene(mj, renderer, goal)
                     writer.append_data(renderer.render())
                 if success:
@@ -292,67 +331,95 @@ def simulate(args):
             if scheduler is not None:
                 event = scheduler.record_training_episode(success)
                 if event:
-                    print(f'  curriculum advanced: {event.reason}: {event.previous_level} -> {event.new_level}')
-            stats.append(dict(episode=episode, mode=args.mode,
-                              controller=args.controller, level=level, seed=args.seed,
-                              initial_distance=round(start_dist, 5),
-                              final_distance=round(dist, 5),
-                              success=int(success), steps=executed,
-                              reward=round(reward, 5),
-                              target_x=round(goal[0], 5),
-                              target_y=round(goal[1], 5)))
-            print(f'Episode {episode+1:02d}: level={level}, '
-                  f'initial_dist={start_dist:.3f} m, final_dist={dist:.3f} m, '
-                  f'success={bool(success)}')
+                    print(
+                        f"  curriculum advanced: {event.reason}: {event.previous_level} -> {event.new_level}"
+                    )
+            stats.append(
+                dict(
+                    episode=episode,
+                    mode=args.mode,
+                    controller=args.controller,
+                    level=level,
+                    seed=args.seed,
+                    initial_distance=round(start_dist, 5),
+                    final_distance=round(dist, 5),
+                    success=int(success),
+                    steps=executed,
+                    reward=round(reward, 5),
+                    target_x=round(goal[0], 5),
+                    target_y=round(goal[1], 5),
+                )
+            )
+            print(
+                f"Episode {episode + 1:02d}: level={level}, "
+                f"initial_dist={start_dist:.3f} m, final_dist={dist:.3f} m, "
+                f"success={bool(success)}"
+            )
     finally:
         if writer is not None:
             writer.close()
         if renderer is not None:
             renderer.close()
 
-    with (outdir / f'{args.mode}_{args.controller}_episodes.csv').open('w', newline='') as f:
+    with (outdir / f"{args.mode}_{args.controller}_episodes.csv").open(
+        "w", newline=""
+    ) as f:
         csvw = csv.DictWriter(f, fieldnames=list(stats[0].keys()))
         csvw.writeheader()
         csvw.writerows(stats)
-    if scheduler is not None and hasattr(scheduler, 'events'):
+    if scheduler is not None and hasattr(scheduler, "events"):
         from dataclasses import asdict
-        (outdir / 'curriculum_events.json').write_text(
-            json.dumps([asdict(e) for e in scheduler.events], indent=2))
-    print(f"Mean success rate (demonstration heuristic, NOT policy training): "
-          f"{np.mean([r['success'] for r in stats]):.2%}")
-    print(f'Outputs saved in: {outdir.resolve()}')
+
+        (outdir / "curriculum_events.json").write_text(
+            json.dumps([asdict(e) for e in scheduler.events], indent=2)
+        )
+    print(
+        f"Mean success rate (demonstration heuristic, NOT policy training): "
+        f"{np.mean([r['success'] for r in stats]):.2%}"
+    )
+    print(f"Outputs saved in: {outdir.resolve()}")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument('command', choices=('check', 'demo'))
-    ap.add_argument('--repo', default='../humanoid-bench',
-                    help='Path to unmodified official upstream clone')
-    ap.add_argument('--mode', choices=('original', 'fixed', 'adaptive'), default='adaptive')
-    ap.add_argument('--controller', choices=('hold', 'reach'), default='reach',
-                    help='hold = original pose/no pushing, reach = pretrained fixed reaching skill')
-    ap.add_argument('--episodes', type=int, default=2)
-    ap.add_argument('--steps', type=int, default=170)
-    ap.add_argument('--seed', type=int, default=42)
-    ap.add_argument('--output', default='outputs')
-    ap.add_argument('--video', action='store_true')
-    ap.add_argument('--width', type=int, default=480)
-    ap.add_argument('--height', type=int, default=360)
-    ap.add_argument('--fps', type=int, default=20)
-    ap.add_argument('--render-every', type=int, default=4)
-    ap.add_argument('--window', type=int, default=100)
-    ap.add_argument('--threshold', type=float, default=.8)
-    ap.add_argument('--max-episodes-per-level', type=int, default=400)
-    ap.add_argument('--fixed-at-1', type=int, default=100)
-    ap.add_argument('--fixed-at-2', type=int, default=200)
+    ap.add_argument("command", choices=("check", "demo"))
+    ap.add_argument(
+        "--repo",
+        default="../humanoid-bench",
+        help="Path to unmodified official upstream clone",
+    )
+    ap.add_argument(
+        "--mode", choices=("original", "fixed", "adaptive"), default="adaptive"
+    )
+    ap.add_argument(
+        "--controller",
+        choices=("hold", "reach"),
+        default="reach",
+        help="hold = original pose/no pushing, reach = pretrained fixed reaching skill",
+    )
+    ap.add_argument("--episodes", type=int, default=2)
+    ap.add_argument("--steps", type=int, default=170)
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--output", default="outputs")
+    ap.add_argument("--video", action="store_true")
+    ap.add_argument("--width", type=int, default=480)
+    ap.add_argument("--height", type=int, default=360)
+    ap.add_argument("--fps", type=int, default=20)
+    ap.add_argument("--render-every", type=int, default=4)
+    ap.add_argument("--window", type=int, default=100)
+    ap.add_argument("--threshold", type=float, default=0.8)
+    ap.add_argument("--max-episodes-per-level", type=int, default=400)
+    ap.add_argument("--fixed-at-1", type=int, default=100)
+    ap.add_argument("--fixed-at-2", type=int, default=200)
     args = ap.parse_args()
     if args.episodes < 1 or args.steps < 1 or args.render_every < 1:
-        ap.error('episodes, steps, and render-every must be positive')
+        ap.error("episodes, steps, and render-every must be positive")
     try:
         simulate(args)
     except Exception as exc:
-        print(f'ERROR: {exc}', file=sys.stderr)
+        print(f"ERROR: {exc}", file=sys.stderr)
         raise
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     main()
