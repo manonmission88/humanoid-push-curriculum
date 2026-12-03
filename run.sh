@@ -11,6 +11,9 @@ case "${1:-help}" in
   check)
     python h1_push_simulation.py check --repo "${HUMANOIDBENCH_REPO:-../humanoid-bench}"
     ;;
+  compare)
+    python compare_controllers.py --repo "${HUMANOIDBENCH_REPO:-../humanoid-bench}" "${@:2}"
+    ;;
   demo-fallback)
     python fallback_simulation.py --mode adaptive --episodes 2 --video
     ;;
@@ -23,7 +26,7 @@ case "${1:-help}" in
       --controller reach --episodes 1 --steps 170 --mode adaptive --video
     ;;
   *)
-    echo 'Usage: bash run.sh {test|sample|check|demo-hold|demo-reach|demo-fallback}'
+    echo 'Usage: bash run.sh {test|sample|check|compare|demo-hold|demo-reach|demo-fallback}'
     exit 2
     ;;
 esac

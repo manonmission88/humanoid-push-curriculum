@@ -99,6 +99,19 @@ bash run.sh sample
 bash run.sh test
 ```
 
+### 10. Compare the Controllers
+
+```bash
+bash run.sh compare --controller both --seed 42 --x 0.85 --y 0.10 --steps 170
+```
+
+Choose `hold`, `reach`, or `both` with `--controller`; `both` resets each run from
+the same seed and target. The terminal and `outputs/controller_comparison.csv`
+report initial/final target distance, distance improvement, box displacement,
+success, and steps. The reach option uses the existing frozen pretrained reach
+controller with scripted hand-position commands; this comparison does not train
+a TD-MPC2 policy or measure reinforcement-learning efficiency.
+
 Generated simulation videos and experiment files are saved in the `outputs/` directory.
 
 ## Resources

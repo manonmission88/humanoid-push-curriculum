@@ -9,6 +9,7 @@ This is a demonstration / evaluation harness, NOT a trained high-level agent.
 """
 import argparse
 import csv
+import inspect
 import json
 import sys
 from pathlib import Path
@@ -77,6 +78,14 @@ def goal_reward(data, goal):
     return (-0.1 * hand_distance - d + (1000 if success else 0)), d, success
 
 
+def _load_checkpoint(torch, checkpoint):
+    load_kwargs = {'map_location': 'cpu'}
+    if 'weights_only' in inspect.signature(torch.load).parameters:
+        load_kwargs['weights_only'] = True
+    # Older Torch lacks restricted loading; this fallback is for the bundled checkpoint.
+    return torch.load(checkpoint, **load_kwargs)
+
+
 def indices_for_reaching(mj, model):
     """Implement original SingleReachWrapper's named-joint body filtering."""
     pos_idxs, vel_idxs = [], []
@@ -122,7 +131,7 @@ class FrozenReachController:
             torch.nn.Linear(256, 256), torch.nn.Tanh(),
             torch.nn.Linear(256, 19),
         )
-        raw = torch.load(checkpoints[0], map_location='cpu', weights_only=True)
+        raw = _load_checkpoint(torch, checkpoints[0])
         # Upstream state_dict uses dense1/dense2/dense3 naming; remap into
         # the equivalent Sequential architecture created above.
         aliases = {"dense1.": "0.", "dense2.": "2.", "dense3.": "4."}
