@@ -1,6 +1,19 @@
 param(
-    [ValidateRange(2501, 100000000)]
-    [int]$Steps = 3000
+    [ValidateRange(1, 100000000)]
+    [int]$Steps = 3000,
+    [ValidateSet('original', 'fixed', 'adaptive')]
+    [string]$Mode = 'original',
+    [int]$FixedAt1 = 100,
+    [int]$FixedAt2 = 200,
+    [ValidateRange(1, 1000)]
+    [int]$EvalEpisodes = 3,
+    [ValidateRange(1, 1000000)]
+    [int]$AdaptiveWindow = 100,
+    [ValidateRange(0.000001, 1.0)]
+    [double]$AdaptiveThreshold = 0.8,
+    [ValidateRange(1, 1000000)]
+    [int]$AdaptiveBudget = 400,
+    [switch]$SkipInstall
 )
 
 $ErrorActionPreference = 'Stop'
@@ -61,6 +74,7 @@ $env:TEMP = $buildTemp
 $env:TMP = $buildTemp
 Push-Location $upstream
 try {
+    if (-not $SkipInstall) {
     Invoke-Checked $python @('-m', 'pip', 'install', '--no-compile', 'torch==2.3.1+cu121', 'torchvision==0.18.1+cu121', 'torchaudio==2.3.1+cu121', '--index-url', 'https://download.pytorch.org/whl/cu121')
     # Install the dependencies for classic MuJoCo pushing.
     Invoke-Checked $python @(
@@ -70,19 +84,21 @@ try {
         'termcolor==2.4.0', 'pandas==2.2.2', 'pyquaternion==0.9.9',
         'tqdm==4.66.4', 'rich==13.7.1', 'imageio==2.34.2'
     )
+    }
     Invoke-Checked $python @('-m', 'pip', 'check')
     Invoke-Checked $python @('-c', 'import torch; assert torch.cuda.is_available(), "CUDA unavailable"; print(torch.cuda.get_device_name(0))')
 
     $env:MUJOCO_GL = 'glfw'
-    $env:PYTHONPATH = $upstream
+    $env:PYTHONPATH = "$upstream;$(Join-Path $upstream 'tdmpc2')"
     Set-Location (Join-Path $upstream 'tdmpc2')
     $checkpoint = (Join-Path $upstream 'data\reach_one_hand').Replace('\', '/')
-    $runName = 'windows_baseline_' + (Get-Date -Format 'yyyyMMdd_HHmmss')
+    $runName = 'windows_' + $Mode + '_' + (Get-Date -Format 'yyyyMMdd_HHmmss')
     Invoke-Checked $python @(
-        '-u', '-m', 'tdmpc2.train', 'hydra/launcher=basic', 'task=humanoid_h1hand-push-v0',
+        '-u', (Join-Path $PSScriptRoot 'train-push-windows.py'), 'hydra/launcher=basic', 'task=humanoid_h1hand-push-v0',
         'policy_type=reach_single', "policy_path=$checkpoint/torch_model.pt",
         "mean_path=$checkpoint/mean.npy", "var_path=$checkpoint/var.npy",
-        "steps=$Steps", 'eval_freq=2500', 'eval_episodes=1', "exp_name=$runName",
+        "steps=$Steps", 'eval_freq=2500', "eval_episodes=$EvalEpisodes", "+push_mode=$Mode", "+fixed_milestones=[$FixedAt1,$FixedAt2]", "+adaptive_window=$AdaptiveWindow", "+adaptive_threshold=$($AdaptiveThreshold.ToString([cultureinfo]::InvariantCulture))",
+        "+adaptive_budget=$AdaptiveBudget", "exp_name=$runName",
         'seed=0', 'disable_wandb=true', 'save_video=false'
     )
 } finally {
