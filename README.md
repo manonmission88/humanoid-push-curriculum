@@ -1,6 +1,10 @@
 
 # Curriculum Learning for Humanoid Object Pushing
 
+## Project Presentation
+
+https://www.youtube.com/watch?v=ZIIUNF0yHLk
+
 ## Project Goal
 
 Our original goal is to investigate whether a humanoid robot can learn to push a box toward a target more efficiently by practicing shorter, easier pushes before progressing to harder ones.
